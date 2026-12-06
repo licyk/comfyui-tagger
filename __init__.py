@@ -1,10 +1,10 @@
-"""ComfyUI entry point; model management is provided without workflow nodes."""
+"""ComfyUI entry point; the Tagger is provided without workflow nodes."""
 
 
 async def comfy_entrypoint():
-    from .comfyui_model_hub.extension import ModelHubExtension
+    from .comfyui_tagger.extension import TaggerExtension
 
-    return ModelHubExtension()
+    return TaggerExtension()
 
 
 WEB_DIRECTORY = "./js"

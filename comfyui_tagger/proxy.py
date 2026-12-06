@@ -1,4 +1,4 @@
-"""Stream Hub HTTP and Socket.IO traffic through ComfyUI's existing server."""
+"""Stream Omokage's HTTP and Socket.IO traffic through ComfyUI's own server."""
 
 import asyncio
 import contextlib
@@ -10,11 +10,11 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, W
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
-from .service import HUB_PREFIX, HubService
+from .service import TAGGER_PREFIX, TaggerService
 
-logger = logging.getLogger("Model-Hub")
+logger = logging.getLogger("Tagger")
 HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"}
-CALLBACK = HUB_PREFIX + "/api/v1/auth/civitai/callback"
+CALLBACK = TAGGER_PREFIX + "/api/v1/auth/civitai/callback"
 
 
 def check_origin(request: web.Request, public_base_url: str | None = None) -> None:
@@ -34,10 +34,10 @@ def check_origin(request: web.Request, public_base_url: str | None = None) -> No
         except ValueError:
             local = external = browser_same_origin = False
         if not (local or external or browser_same_origin):
-            raise web.HTTPForbidden(text="Cross-origin model manager request refused")
+            raise web.HTTPForbidden(text="Cross-origin tagger request refused")
     elif request.headers.get("Sec-Fetch-Site") not in {None, "same-origin", "none"}:
         if request.method != "GET" or not request.path.endswith(CALLBACK):
-            raise web.HTTPForbidden(text="Cross-site model manager request refused")
+            raise web.HTTPForbidden(text="Cross-site tagger request refused")
 
 
 def filtered_headers(headers: CIMultiDict[str] | CIMultiDictProxy[str]) -> CIMultiDict[str]:
@@ -50,8 +50,8 @@ def filtered_headers(headers: CIMultiDict[str] | CIMultiDictProxy[str]) -> CIMul
     return result
 
 
-class HubProxy:
-    def __init__(self, service: HubService, allowed_hosts: set[str] | None = None) -> None:
+class TaggerProxy:
+    def __init__(self, service: TaggerService, allowed_hosts: set[str] | None = None) -> None:
         self.service = service
         self.allowed_hosts = allowed_hosts
         self._session: ClientSession | None = None
@@ -59,7 +59,7 @@ class HubProxy:
 
     def validate(self, request: web.Request) -> None:
         if self.allowed_hosts is not None and URL(f"http://{request.host}").host not in self.allowed_hosts:
-            raise web.HTTPForbidden(text="Model manager host is not allowed")
+            raise web.HTTPForbidden(text="Tagger host is not allowed")
         check_origin(request, self.service.public_base_url)
 
     def session(self) -> ClientSession:
@@ -73,14 +73,14 @@ class HubProxy:
         return self._session
 
     async def open_page(self, request: web.Request) -> web.Response:
-        """A read-only landing page starts Hub from its own top-level browser origin."""
+        """A read-only landing page starts Omokage from its own top-level browser origin."""
         # Navigation may originate in a sandboxed/embedded ComfyUI. Do not start the
         # service here: the page's POST still goes through the normal origin check.
         page = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Hanakura</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Omokage</title>
 <style>body{font:16px system-ui;margin:3rem;line-height:1.6;color-scheme:light dark}
 button{font:inherit;padding:.4rem 1rem}p{white-space:pre-wrap}</style></head><body>
-<h1>Hanakura</h1><p id="status" role="status"></p><button id="retry" hidden></button>
+<h1>Omokage</h1><p id="status" role="status"></p><button id="retry" hidden></button>
 <script type="module" src="open.js"></script></body></html>"""
         return web.Response(
             text=page,
@@ -118,30 +118,28 @@ button{font:inherit;padding:.4rem 1rem}p{white-space:pre-wrap}</style></head><bo
     async def handle(self, request: web.Request) -> web.StreamResponse:
         self.validate(request)
         if self.service.status()["state"] != "ready":
-            return web.json_response({"error": "Open the model manager to start Hanakura", **self.service.status()}, status=503)
+            return web.json_response({"error": "Open the Tagger to start Omokage", **self.service.status()}, status=503)
         upstream = self.service.upstream
         # Use the raw path to preserve encoded filenames. The destination origin is always ours.
         raw = request.rel_url.raw_path
-        marker = HUB_PREFIX + "/"
+        marker = TAGGER_PREFIX + "/"
         if marker not in raw:
             raise web.HTTPTemporaryRedirect(location=raw + "/")
         tail = raw.split(marker, 1)[1]
         if any(part in {".", ".."} for part in request.path.split("/")):
-            raise web.HTTPBadRequest(text="Invalid model manager path")
+            raise web.HTTPBadRequest(text="Invalid tagger path")
         url = URL(upstream + "/" + tail + ("?" + request.rel_url.raw_query_string if request.query_string else ""), encoded=True)
         headers = filtered_headers(request.headers)
         for key in list(headers):
             lower = key.lower()
-            if lower in {"host", "authorization", "cookie", "origin", "referer", "forwarded"} or lower.startswith(
-                ("x-forwarded-", "sec-websocket-")
-            ):
+            if lower in {"host", "authorization", "cookie", "origin", "referer", "forwarded"} or lower.startswith(("x-forwarded-", "sec-websocket-")):
                 headers.popall(key, None)
         headers["Host"] = url.raw_authority
         headers["Origin"] = str(url.origin())
         headers["Authorization"] = "Bearer " + self.service.token
-        if "hanakura_oauth" in request.cookies:
+        if "omokage_token" in request.cookies:
             cookie: SimpleCookie = SimpleCookie()
-            cookie["hanakura_oauth"] = request.cookies["hanakura_oauth"]
+            cookie["omokage_token"] = request.cookies["omokage_token"]
             headers["Cookie"] = cookie.output(header="").strip()
         try:
             if request.headers.get("Upgrade", "").lower() == "websocket":
@@ -151,8 +149,8 @@ button{font:inherit;padding:.4rem 1rem}p{white-space:pre-wrap}</style></head><bo
             if isinstance(exc.__cause__, web.HTTPRequestEntityTooLarge):
                 raise exc.__cause__
             # Exception messages can contain OAuth query parameters; keep them out of logs.
-            logger.warning("Hanakura connection interrupted")
-            return web.json_response({"error": "Hanakura connection failed; reopen the model manager to retry"}, status=502)
+            logger.warning("Omokage connection interrupted")
+            return web.json_response({"error": "Omokage connection failed; reopen the Tagger to retry"}, status=502)
 
     async def _http(self, request: web.Request, url: URL, headers: CIMultiDict[str]) -> web.StreamResponse:
         limit = request.client_max_size
@@ -177,20 +175,16 @@ button{font:inherit;padding:.4rem 1rem}p{white-space:pre-wrap}</style></head><bo
             response_headers = filtered_headers(upstream.headers)
             # Browsers ignore X-Frame-Options when a response carries frame-ancestors, so a proxy's
             # X-Frame-Options: DENY no longer blocks the ComfyUI dialog. A separate CSP only adds
-            # restrictions: any policy from Hub or the proxy still applies.
+            # restrictions: any policy from Omokage or the proxy still applies.
             response_headers.add("Content-Security-Policy", "frame-ancestors 'self'")
             location = response_headers.get("Location")
             if location:
                 internal = str(url.origin())
                 if location.startswith(internal + "/"):
                     location = location[len(internal) :]
-                public_path = (
-                    urlsplit(self.service.public_base_url).path.rstrip("/")
-                    if self.service.public_base_url
-                    else request.path.split(HUB_PREFIX, 1)[0] + HUB_PREFIX
-                )
-                if location == HUB_PREFIX or location.startswith(HUB_PREFIX + "/"):
-                    location = public_path + location[len(HUB_PREFIX) :]
+                public_path = urlsplit(self.service.public_base_url).path.rstrip("/") if self.service.public_base_url else request.path.split(TAGGER_PREFIX, 1)[0] + TAGGER_PREFIX
+                if location == TAGGER_PREFIX or location.startswith(TAGGER_PREFIX + "/"):
+                    location = public_path + location[len(TAGGER_PREFIX) :]
                 response_headers["Location"] = location
             response = web.StreamResponse(status=upstream.status, headers=response_headers)
             await response.prepare(request)

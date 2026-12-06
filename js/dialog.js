@@ -1,11 +1,11 @@
 // Keep the Hub iframe alive while hidden so searches and downloads survive closing.
-export function createHubDialog({ start, url, standaloneUrl, text }) {
+export function createTaggerDialog({ start, url, standaloneUrl, text }) {
     let loaded = false;
     let opening = null;
     let previousFocus = null;
     let revision = 0;
     const dialog = document.createElement("dialog");
-    dialog.className = "comfy-model-hub";
+    dialog.className = "comfy-tagger";
     dialog.setAttribute("aria-label", text.title);
     const header = document.createElement("header");
     const title = document.createElement("strong");
@@ -15,7 +15,7 @@ export function createHubDialog({ start, url, standaloneUrl, text }) {
     maximize.textContent = text.maximize;
     maximize.setAttribute("aria-pressed", "false");
     maximize.onclick = () => {
-        const expanded = dialog.classList.toggle("comfy-model-hub-maximized");
+        const expanded = dialog.classList.toggle("comfy-tagger-maximized");
         maximize.setAttribute("aria-pressed", String(expanded));
         maximize.textContent = expanded ? text.restore : text.maximize;
     };
@@ -30,7 +30,7 @@ export function createHubDialog({ start, url, standaloneUrl, text }) {
     newTab.textContent = text.newTab;
     header.append(title, newTab, maximize, close);
     const status = document.createElement("div");
-    status.className = "comfy-model-hub-status";
+    status.className = "comfy-tagger-status";
     status.setAttribute("role", "status");
     const message = document.createElement("p");
     const retry = document.createElement("button");
