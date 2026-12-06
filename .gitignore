@@ -1,10 +1,30 @@
+# Python bytecode and test tooling
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
-.venv/
-node_modules/
+.coverage
+htmlcov/
 test-results/
+
+# Environments
+.venv/
+venv/
+node_modules/
+
+# The extension's own data: settings, database, downloaded models
+/data/
+
+# ComfyUI writes this into every custom node directory
+/config.json
+
+# Agent tooling
 .agents/
 .codex/
-/data/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
