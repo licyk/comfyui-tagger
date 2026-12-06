@@ -2,3 +2,6 @@ omokage>=0.2.2
 aiohttp
 multidict
 yarl
+torch
+onnxruntime-gpu; (platform_system == "Windows" or platform_system == "Linux") and (platform_machine == "AMD64" or platform_machine == "x86_64")
+onnxruntime; platform_system == "Darwin"

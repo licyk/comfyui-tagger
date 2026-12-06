@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-tagger"
-version = "0.1.0"
+version = "0.1.1"
 description = "Tag and caption images with Omokage inside ComfyUI."
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-only" }
@@ -17,11 +17,13 @@ Icon = ""
 line-length = 180
 target-version = "py311"
 lint.select = ["E4", "E7", "E9", "F", "I"]
-extend-exclude = ["comfyui_tagger/runtime/package_analyzer", "comfyui_tagger/runtime/logger.py"]
+extend-exclude = [
+    "comfyui_tagger/runtime/package_analyzer",
+    "comfyui_tagger/runtime/logger.py",
+]
 
 [tool.ty.environment]
 python-version = "3.11"
-extra-paths = ["../ComfyUI", "../Omokage"]
 
 [tool.ty.src]
 include = ["comfyui_tagger", "prestartup_script.py"]
