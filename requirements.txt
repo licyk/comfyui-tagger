@@ -1,0 +1,4 @@
+hanakura>=0.1.9
+aiohttp
+multidict
+yarl
