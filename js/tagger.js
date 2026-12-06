@@ -2,6 +2,10 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { createTaggerDialog } from "./dialog.js";
 import { hasActionBar } from "./frontend.js";
+
+// ComfyUI's design system carries this one: an image with text written beside it, the Tagger's work.
+// The size belongs to the icon: the frontend sets none on a button's icon of its own.
+const ICON = "icon-[comfy--image-captioning] size-4";
 import { readStartupResponse } from "./startup.js";
 
 const translations = {
@@ -17,7 +21,7 @@ const translations = {
             missing: "The extension startup endpoint was not found. Restart ComfyUI and check its extension loading log and proxy routes.",
             denied: "The startup request was denied or redirected to login. Check authentication and the configured public Tagger URL when using a reverse proxy.",
             unexpected: "The request did not return an Omokage startup result. Check whether a proxy or frontend page is handling this address.",
-            server: "The backend could not start Hanakura. Check the ComfyUI log for the underlying error.",
+            server: "The backend could not start Omokage. Check the ComfyUI log for the underlying error.",
         },
     },
     zh: {
@@ -32,7 +36,7 @@ const translations = {
             missing: "未找到扩展启动接口。请重启 ComfyUI，并检查扩展加载日志和反向代理路由。",
             denied: "启动请求被拒绝或被重定向到登录页。请检查登录状态；使用反向代理时，请核对配置的 Tagger 外部地址。",
             unexpected: "该地址没有返回 Omokage 启动结果，请检查请求是否被代理或前端页面接管。",
-            server: "后端未能启动 Hanakura，请检查 ComfyUI 日志中的具体错误。",
+            server: "后端未能启动 Omokage，请检查 ComfyUI 日志中的具体错误。",
         },
     },
 };
@@ -64,7 +68,7 @@ async function addLegacyButton() {
             import("../../scripts/ui/components/buttonGroup.js"),
         ]);
         const icon = document.createElement("i");
-        icon.className = "icon-[lucide--tags] comfy-tagger-icon";
+        icon.className = `${ICON} comfy-tagger-icon`;
         icon.setAttribute("aria-hidden", "true");
         const button = new ComfyButton({
             action: () => void open(), tooltip: text().title, content: icon,
@@ -88,13 +92,13 @@ app.registerExtension({
         style.rel = "stylesheet";
         style.href = new URL("./tagger.css", import.meta.url).href;
         document.head.append(style);
-                // Newer frontends log every import of the deprecated legacy button modules.
+        // Newer frontends log every import of the deprecated legacy button modules.
         const legacy = !hasActionBar(window.__COMFYUI_FRONTEND_VERSION__) && app.menu?.settingsGroup?.element;
         if (!legacy || !(await addLegacyButton())) {
             app.registerExtension({
                 name: "ComfyUI.Tagger.Toolbar",
                 actionBarButtons: [{
-                    icon: "icon-[lucide--tags]", tooltip: text().title,
+                    icon: ICON, tooltip: text().title,
                     class: "comfy-tagger-button comfy-tagger-toolbar-button",
                     onClick: () => void open(),
                 }],

@@ -28,7 +28,8 @@
     text-decoration: none;
 }
 .comfy-tagger-button { justify-content: center; }
-.comfy-tagger-icon { display: inline-block; width: 1em; height: 1em; vertical-align: middle; }
+/* The icon draws through a mask, so its box is all it needs; ``size-4`` sets that. */
+.comfy-tagger-icon { display: inline-block; vertical-align: middle; }
 /* Match the frontend's built-in extensions button (Button variant="secondary" size="icon"). */
 .comfy-tagger-toolbar-button {
     width: 2rem;
